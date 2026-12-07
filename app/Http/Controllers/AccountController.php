@@ -17,6 +17,7 @@ use App\Http\Resources\AllocationResource;
 use App\Http\Resources\TransactionResource;
 use App\Models\Account;
 use App\Models\Allocation;
+use App\Models\InstallmentPlan;
 use App\Models\Transaction;
 use App\Models\User;
 use DomainException;
@@ -87,6 +88,24 @@ final readonly class AccountController
             'unallocated_allocation_id' => $unallocatedAllocationId !== null
                 ? (int) $unallocatedAllocationId
                 : null,
+            'installment_today' => today()->toDateString(),
+            'installment_plans' => $account->type === AccountType::CreditCard
+                ? fn () => $account->installmentPlans()->with(['allocation', 'payments'])->latest('id')->get()
+                    ->map(static fn (InstallmentPlan $plan): array => [
+                        'id' => $plan->id,
+                        'description' => $plan->description,
+                        'allocation_name' => $plan->allocation->name,
+                        'amount' => $plan->amount,
+                        'installment_fee' => $plan->installment_fee,
+                        'monthly_interest' => $plan->monthly_interest,
+                        'monthly_charge' => $plan->monthlyCharge(),
+                        'installment_count' => $plan->installment_count,
+                        'posted_count' => $plan->posted_count,
+                        'next_due_on' => $plan->next_due_on?->toDateString(),
+                        'payments' => $plan->paymentSchedule(),
+                        'legacy_posted_count' => max(0, $plan->posted_count - $plan->payments->count()),
+                    ])->all()
+                : [],
             'transactions' => Inertia::scroll(
                 static function () use ($account): mixed {
                     $paginator = Transaction::query()

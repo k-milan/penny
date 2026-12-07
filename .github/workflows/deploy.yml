@@ -70,4 +70,23 @@ jobs:
             php artisan config:cache
             php artisan route:cache
             php artisan view:cache
+
+            php_binary="$(command -v php)"
+            if ! cron_entries="$(LC_ALL=C crontab -l 2>&1)"; then
+              if [[ "$cron_entries" == "no crontab for "* ]]; then
+                cron_entries=""
+              else
+                echo "Unable to read the deployment user's crontab." >&2
+                exit 1
+              fi
+            fi
+
+            if ! printf '%s\n' "$cron_entries" | grep -Eq '^[[:space:]]*[^#[:space:]].*/var/www/penny.*artisan schedule:run'; then
+              {
+                if [[ -n "$cron_entries" ]]; then
+                  printf '%s\n' "$cron_entries"
+                fi
+                printf '* * * * * cd /var/www/penny && %s artisan schedule:run >/dev/null 2>&1\n' "$php_binary"
+              } | crontab -
+            fi
           EOF

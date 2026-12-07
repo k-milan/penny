@@ -82,4 +82,10 @@ final class Account extends Model
     {
         return $this->hasMany(AccountOpeningBalanceItem::class);
     }
+
+    /** @return HasMany<InstallmentPlan, $this> */
+    public function installmentPlans(): HasMany
+    {
+        return $this->hasMany(InstallmentPlan::class);
+    }
 }

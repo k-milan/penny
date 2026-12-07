@@ -2,6 +2,10 @@ import AccountController from '@/actions/App/Http/Controllers/AccountController'
 import PublicAccountShareController from '@/actions/App/Http/Controllers/PublicAccountShareController';
 import TransactionController from '@/actions/App/Http/Controllers/TransactionController';
 import {
+    AccountInstallmentPlans,
+    type InstallmentPlan,
+} from '@/components/account-installment-plans';
+import {
     formatTransactionGroupDate,
     formatTransactionTime,
     TransactionBreakdown,
@@ -43,10 +47,14 @@ type AccountShowProps = {
     accounts: AccountOption[];
     allocations: AllocationOption[];
     unallocated_allocation_id: number | null;
+    installment_plans: InstallmentPlan[];
+    installment_today: string;
 };
 
 export default function AccountShow({
     account,
+    installment_plans: installmentPlans,
+    installment_today: installmentToday,
     accounts: accountsProp,
     allocations: allocationsProp,
 }: AccountShowProps) {
@@ -145,6 +153,15 @@ export default function AccountShow({
                         </Button>
                     </div>
                 </div>
+
+                {account.type === 'credit_card' && (
+                    <AccountInstallmentPlans
+                        account={account.id}
+                        allocations={allocations}
+                        plans={installmentPlans}
+                        today={installmentToday}
+                    />
+                )}
 
                 <div className="min-h-0 flex-1 overflow-hidden pb-6">
                     <TransactionScrollList

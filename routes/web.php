@@ -10,6 +10,7 @@ use App\Http\Controllers\BillTrackerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\IncomeFromTemplateController;
 use App\Http\Controllers\IncomeTemplateController;
+use App\Http\Controllers\InstallmentPlanController;
 use App\Http\Controllers\PaymentQrCodeController;
 use App\Http\Controllers\PreviewController;
 use App\Http\Controllers\PublicAccountShareController;
@@ -56,6 +57,9 @@ Route::middleware(['auth'])->group(function (): void {
     Route::resource('accounts', AccountController::class)->only([
         'index', 'create', 'store', 'show', 'edit', 'update', 'destroy',
     ]);
+    Route::post('accounts/{account}/installment-plans', [InstallmentPlanController::class, 'store'])->name('accounts.installment-plans.store');
+    Route::patch('accounts/{account}/installment-plans/{installmentPlan}', [InstallmentPlanController::class, 'reschedule'])->name('accounts.installment-plans.reschedule');
+    Route::patch('accounts/{account}/installment-plans/{installmentPlan}/stop', [InstallmentPlanController::class, 'stop'])->name('accounts.installment-plans.stop');
     Route::post('accounts/{account}/share-token', AccountShareTokenController::class)->name('accounts.share-token');
     Route::resource('payment-qr-codes', PaymentQrCodeController::class)->only(['index', 'store', 'destroy']);
     Route::resource('allocations', AllocationController::class)->only([

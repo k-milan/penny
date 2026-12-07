@@ -1,0 +1,155 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\AccountType;
+use App\Models\InstallmentPlan;
+use App\Models\Transaction;
+use Carbon\CarbonImmutable;
+
+it('registers a credit card plan and posts each scheduled month once', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-01-30'));
+    $fixture = InstallmentPlan::factory()->create(['next_due_on' => null]);
+    $account = $fixture->account;
+    $allocation = $fixture->allocation;
+
+    $this->actingAs($account->user)
+        ->post(route('accounts.installment-plans.store', $account), [
+            'description' => 'Appliance',
+            'amount' => '3405.43',
+            'installment_count' => 3,
+            'allocation_id' => $allocation->id,
+            'first_due_on' => '2026-01-31',
+        ])->assertRedirect(route('accounts.show', $account));
+
+    $this->get(route('accounts.show', $account))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('installment_plans.0.next_due_on', '2026-01-31')
+            ->where('installment_plans.0.posted_count', 0)
+            ->where('installment_plans.0.payments.0.status', 'scheduled')
+            ->where('installment_plans.0.payments.1.date', '2026-02-28')
+        );
+
+    $this->artisan('installments:post')->assertSuccessful();
+    expect(Transaction::query()->count())->toBe(0);
+
+    $this->travelTo(CarbonImmutable::parse('2026-03-01'));
+    $this->artisan('installments:post')->assertSuccessful();
+    $this->artisan('installments:post')->assertSuccessful();
+
+    $plan = $account->installmentPlans()->latest('id')->firstOrFail();
+    expect($plan->next_due_on?->toDateString())->toBe('2026-03-31')
+        ->and($plan->posted_count)->toBe(2)
+        ->and($account->refresh()->balance)->toBe('-6810.86')
+        ->and($allocation->refresh()->balance)->toBe('-6810.86')
+        ->and($plan->payments()->count())->toBe(2)
+        ->and($plan->payments()->whereNotNull('transaction_id')->count())->toBe(2);
+
+    $this->get(route('accounts.show', $account))
+        ->assertInertia(fn ($page) => $page
+            ->where('installment_plans.0.payments.0.status', 'posted')
+            ->where('installment_plans.0.payments.0.amount', '3405.43')
+            ->where('installment_plans.0.payments.2.status', 'scheduled')
+            ->where('installment_plans.0.payments.2.date', '2026-03-31')
+        );
+
+    $this->travelTo(CarbonImmutable::parse('2026-04-01'));
+    $this->artisan('installments:post')->assertSuccessful();
+
+    expect($plan->refresh()->next_due_on)->toBeNull()
+        ->and($plan->posted_count)->toBe(3)
+        ->and(Transaction::query()->oldest('date')->get()->map(fn (Transaction $transaction): string => $transaction->date->toDateString())->all())
+        ->toBe(['2026-01-31', '2026-02-28', '2026-03-31']);
+});
+
+it('rejects another user’s allocation and non-card accounts', function (): void {
+    $plan = InstallmentPlan::factory()->create();
+    $foreignPlan = InstallmentPlan::factory()->create();
+    $account = $plan->account;
+    $payload = [
+        'description' => 'Appliance',
+        'amount' => '50.00',
+        'installment_count' => 2,
+        'allocation_id' => $foreignPlan->allocation_id,
+        'first_due_on' => today()->toDateString(),
+    ];
+
+    $this->actingAs($account->user)
+        ->post(route('accounts.installment-plans.store', $account), $payload)
+        ->assertSessionHasErrors('allocation_id');
+
+    $account->update(['type' => AccountType::Bank]);
+
+    $this->post(route('accounts.installment-plans.store', $account), $payload)
+        ->assertForbidden();
+});
+
+it('lets only the account owner stop future charges', function (): void {
+    $plan = InstallmentPlan::factory()->create();
+    $otherPlan = InstallmentPlan::factory()->create();
+    $account = $plan->account;
+    $url = route('accounts.installment-plans.stop', [$account, $plan]);
+
+    $this->actingAs($otherPlan->account->user)->patch($url)->assertNotFound();
+    $this->actingAs($account->user)->patch($url)->assertRedirect(route('accounts.show', $account));
+
+    $this->travelTo($plan->first_due_on->addDay());
+    $this->artisan('installments:post')->assertSuccessful();
+
+    expect($plan->refresh()->next_due_on)->toBeNull()
+        ->and($account->transactionAccounts()->count())->toBe(0);
+});
+
+it('defaults to today and posts the one-time fee only on the first installment', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-01-15'));
+    $fixture = InstallmentPlan::factory()->create(['next_due_on' => null]);
+    $account = $fixture->account;
+
+    $this->actingAs($account->user)
+        ->post(route('accounts.installment-plans.store', $account), [
+            'description' => 'Appliance',
+            'amount' => '3000.00',
+            'installment_count' => 2,
+            'allocation_id' => $fixture->allocation_id,
+            'installment_fee' => '50.00',
+            'monthly_interest' => '125.43',
+        ])->assertRedirect(route('accounts.show', $account));
+
+    $plan = $account->installmentPlans()->latest('id')->firstOrFail();
+    expect($plan->first_due_on->toDateString())->toBe('2026-01-15');
+
+    $this->artisan('installments:post')->assertSuccessful();
+    expect($account->refresh()->balance)->toBe('-3175.43');
+
+    $url = route('accounts.installment-plans.reschedule', [$account, $plan]);
+    $this->patch($url, ['next_due_on' => '2026-01-15'])
+        ->assertSessionHasErrors('next_due_on');
+    $this->patch($url, ['next_due_on' => '2026-02-25'])
+        ->assertRedirect(route('accounts.show', $account));
+
+    $this->travelTo(CarbonImmutable::parse('2026-02-25'));
+    $this->artisan('installments:post')->assertSuccessful();
+
+    expect($account->refresh()->balance)->toBe('-6300.86')
+        ->and($plan->refresh()->posted_count)->toBe(2)
+        ->and($plan->last_posted_on?->toDateString())->toBe('2026-02-25')
+        ->and($plan->payments()->orderBy('number')->pluck('amount')->all())->toBe(['3175.43', '3125.43']);
+});
+
+it('keeps the newly selected day of month after a shorter month', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-01-15'));
+    $plan = InstallmentPlan::factory()->create();
+    $account = $plan->account;
+
+    $this->actingAs($account->user)
+        ->patch(route('accounts.installment-plans.reschedule', [$account, $plan]), ['next_due_on' => '2026-01-31'])
+        ->assertRedirect(route('accounts.show', $account));
+
+    $this->travelTo(CarbonImmutable::parse('2026-03-01'));
+    $this->artisan('installments:post')->assertSuccessful();
+
+    expect($plan->refresh()->posted_count)->toBe(2)
+        ->and($plan->last_posted_on?->toDateString())->toBe('2026-02-28')
+        ->and($plan->next_due_on?->toDateString())->toBe('2026-03-31');
+});
