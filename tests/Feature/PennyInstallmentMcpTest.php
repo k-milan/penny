@@ -8,6 +8,7 @@ use App\Mcp\Tools\CreateInstallmentPlan;
 use App\Mcp\Tools\DeleteInstallmentPlan;
 use App\Mcp\Tools\EditInstallmentPlan;
 use App\Mcp\Tools\GetInstallmentPlans;
+use App\Mcp\Tools\RecordInstallmentPayment;
 use App\Models\InstallmentPlan;
 use App\Models\Transaction;
 use Carbon\CarbonImmutable;
@@ -76,4 +77,36 @@ it('rejects foreign plans, accounts and allocations', function (): void {
     PennyServer::actingAs($user)->tool(EditInstallmentPlan::class, ['plan_id' => $plan->id, 'description' => 'Invalid'])->assertHasErrors();
     PennyServer::actingAs($user)->tool(DeleteInstallmentPlan::class, ['plan_id' => $plan->id])->assertHasErrors();
     expect($plan->refresh()->description)->toBe('Private installment');
+});
+
+it('backfills an earlier first charge once and keeps all future dates', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-12-07'));
+    $plan = InstallmentPlan::factory()->create([
+        'first_due_on' => '2027-01-01',
+        'next_due_on' => '2027-01-01',
+        'installment_count' => 11,
+        'amount' => '3040.00',
+        'monthly_interest' => '365.43',
+    ]);
+    $arguments = ['plan_id' => $plan->id, 'date' => '2026-12-01'];
+
+    PennyServer::actingAs(InstallmentPlan::factory()->create()->account->user)
+        ->tool(RecordInstallmentPayment::class, $arguments)->assertHasErrors();
+    PennyServer::actingAs($plan->account->user)
+        ->tool(RecordInstallmentPayment::class, $arguments)->assertOk()->assertSee(['3405.43', '2026-12-01', 'posted']);
+    PennyServer::actingAs($plan->account->user)
+        ->tool(RecordInstallmentPayment::class, $arguments)->assertOk();
+
+    expect(Transaction::query()->count())->toBe(1)
+        ->and($plan->account->refresh()->balance)->toBe('-3405.43')
+        ->and($plan->allocation->refresh()->balance)->toBe('-3405.43')
+        ->and($plan->refresh()->posted_count)->toBe(1)
+        ->and($plan->installment_count)->toBe(12)
+        ->and($plan->next_due_on?->toDateString())->toBe('2027-01-01')
+        ->and($plan->paymentSchedule()[11]['date'])->toBe('2027-11-01');
+
+    $this->travelTo(CarbonImmutable::parse('2027-01-01'));
+    expect(app(PostDueInstallments::class)->handle())->toBe(1)
+        ->and($plan->refresh()->posted_count)->toBe(2)
+        ->and($plan->payments()->orderBy('number')->pluck('number')->all())->toBe([1, 2]);
 });

@@ -175,7 +175,7 @@ it('protects the hosted endpoint with a valid unexpired bearer token and exposes
     Auth::forgetGuards();
     $response = $this->withToken($token)->postJson('/mcp/penny', $payload)->assertSuccessful();
     $names = collect($response->json('result.tools'))->pluck('name')->all();
-    expect($names)->toEqualCanonicalizing(['create_transaction', 'split_bill', 'edit_transaction', 'delete_transaction', 'get_transactions', 'get_accounts', 'get_allocations', 'create_installment_plan', 'edit_installment_plan', 'delete_installment_plan', 'get_installment_plans']);
+    expect($names)->toEqualCanonicalizing(['create_transaction', 'split_bill', 'edit_transaction', 'delete_transaction', 'get_transactions', 'get_accounts', 'get_allocations', 'create_installment_plan', 'edit_installment_plan', 'delete_installment_plan', 'get_installment_plans', 'record_installment_payment']);
     expect($this->user->toArray())->not->toHaveKeys(['mcp_token_hash', 'mcp_token_expires_at']);
     $this->user->forceFill(['mcp_token_expires_at' => now()->subSecond()])->save();
     Auth::forgetGuards();

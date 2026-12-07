@@ -27,5 +27,6 @@ final class PennyServer extends Server
         Tools\EditInstallmentPlan::class,
         Tools\DeleteInstallmentPlan::class,
         Tools\GetInstallmentPlans::class,
+        Tools\RecordInstallmentPayment::class,
     ];
 }

@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property-read int|null $transaction_id
  * @property-read CarbonImmutable $due_on
  * @property-read string $amount
+ * @property-read Transaction|null $transaction
  */
 final class InstallmentPayment extends Model
 {
