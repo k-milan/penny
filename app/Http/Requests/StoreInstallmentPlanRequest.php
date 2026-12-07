@@ -12,6 +12,35 @@ use Illuminate\Validation\Validator;
 
 final class StoreInstallmentPlanRequest extends FormRequest
 {
+    /** @return array<string, list<mixed>> */
+    public static function rulesFor(?int $userId): array
+    {
+        return [
+            'description' => ['required', 'string', 'max:255'],
+            'allocation_id' => ['required', 'integer', Rule::exists('allocations', 'id')->where('user_id', $userId)],
+            'amount' => ['required', 'regex:/^\d{1,13}(?:\.\d{1,2})?$/', 'numeric', 'gt:0'],
+            'installment_fee' => ['nullable', 'regex:/^\d{1,13}(?:\.\d{1,2})?$/'],
+            'monthly_interest' => ['nullable', 'regex:/^\d{1,13}(?:\.\d{1,2})?$/'],
+            'installment_count' => ['required', 'integer', 'between:1,120'],
+            'first_due_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
+        ];
+    }
+
+    public static function validateTotal(Validator $validator): void
+    {
+        if ($validator->errors()->isNotEmpty()) {
+            return;
+        }
+
+        $principal = $validator->getData()['amount'] ?? null;
+        $interest = $validator->getData()['monthly_interest'] ?? '0';
+        $fee = $validator->getData()['installment_fee'] ?? '0';
+        if (is_numeric($principal) && is_numeric($interest) && is_numeric($fee)
+            && bccomp(bcadd(bcadd((string) $principal, (string) $interest, 2), (string) $fee, 2), '9999999999999.99', 2) > 0) {
+            $validator->errors()->add('amount', 'The combined charge is too large.');
+        }
+    }
+
     public function authorize(): bool
     {
         $account = $this->route('account');
@@ -24,32 +53,12 @@ final class StoreInstallmentPlanRequest extends FormRequest
     /** @return array<string, list<mixed>> */
     public function rules(): array
     {
-        return [
-            'description' => ['required', 'string', 'max:255'],
-            'allocation_id' => ['required', 'integer', Rule::exists('allocations', 'id')->where('user_id', $this->user()?->id)],
-            'amount' => ['required', 'regex:/^\d{1,13}(?:\.\d{1,2})?$/', 'numeric', 'gt:0'],
-            'installment_fee' => ['nullable', 'regex:/^\d{1,13}(?:\.\d{1,2})?$/'],
-            'monthly_interest' => ['nullable', 'regex:/^\d{1,13}(?:\.\d{1,2})?$/'],
-            'installment_count' => ['required', 'integer', 'between:1,120'],
-            'first_due_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
-        ];
+        return self::rulesFor($this->user()?->id);
     }
 
     public function withValidator(Validator $validator): void
     {
-        $validator->after(function (Validator $validator): void {
-            if ($validator->errors()->isNotEmpty()) {
-                return;
-            }
-
-            $principal = $this->string('amount')->toString();
-            $interest = $this->input('monthly_interest') ?? '0';
-            $fee = $this->input('installment_fee') ?? '0';
-            if (is_numeric($principal) && is_numeric($interest) && is_numeric($fee)
-                && bccomp(bcadd(bcadd($principal, (string) $interest, 2), (string) $fee, 2), '9999999999999.99', 2) > 0) {
-                $validator->errors()->add('amount', 'The combined charge is too large.');
-            }
-        });
+        $validator->after(self::validateTotal(...));
     }
 
     /** @return array<string, string> */
