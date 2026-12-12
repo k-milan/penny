@@ -32,7 +32,8 @@ it('registers a credit card plan and posts each scheduled month once', function 
         );
 
     $this->artisan('installments:post')->assertSuccessful();
-    expect(Transaction::query()->count())->toBe(0);
+    expect(Transaction::query()->count())->toBe(0)
+        ->and($allocation->refresh()->availableBalance())->toBe('-10216.29');
 
     $this->travelTo(CarbonImmutable::parse('2026-03-01'));
     $this->artisan('installments:post')->assertSuccessful();
@@ -43,6 +44,8 @@ it('registers a credit card plan and posts each scheduled month once', function 
         ->and($plan->posted_count)->toBe(2)
         ->and($account->refresh()->balance)->toBe('-6810.86')
         ->and($allocation->refresh()->balance)->toBe('-6810.86')
+        ->and($allocation->availableBalance())->toBe('-10216.29')
+        ->and($allocation->reservedPrincipal())->toBe('3405.43')
         ->and($plan->payments()->count())->toBe(2)
         ->and($plan->payments()->whereNotNull('transaction_id')->count())->toBe(2);
 
@@ -59,6 +62,7 @@ it('registers a credit card plan and posts each scheduled month once', function 
 
     expect($plan->refresh()->next_due_on)->toBeNull()
         ->and($plan->posted_count)->toBe(3)
+        ->and($allocation->refresh()->reservedPrincipal())->toBe('0.00')
         ->and(Transaction::query()->oldest('date')->get()->map(fn (Transaction $transaction): string => $transaction->date->toDateString())->all())
         ->toBe(['2026-01-31', '2026-02-28', '2026-03-31']);
 });
@@ -152,4 +156,28 @@ it('keeps the newly selected day of month after a shorter month', function (): v
     expect($plan->refresh()->posted_count)->toBe(2)
         ->and($plan->last_posted_on?->toDateString())->toBe('2026-02-28')
         ->and($plan->next_due_on?->toDateString())->toBe('2026-03-31');
+});
+
+it('keeps principal separate by card and only spends fees and interest as charges post', function (): void {
+    $plan = InstallmentPlan::factory()->create(['next_due_on' => today(), 'first_due_on' => today(), 'monthly_interest' => '5.00', 'installment_fee' => '10.00']);
+    $account = $plan->account;
+    $user = $account->user;
+    $allocation = $plan->allocation;
+    $allocation->update(['balance' => '2250.00']);
+    $other = $user->accounts()->create(['name' => 'Second', 'type' => AccountType::CreditCard, 'balance' => '0.00']);
+    foreach ([$account, $other] as $card) {
+        InstallmentPlan::factory()->create(['allocation_id' => $allocation->id, 'account_id' => $card->id]);
+    }
+    InstallmentPlan::factory()->create();
+    $this->actingAs($user)->get(route('allocations.index'))->assertInertia(fn ($page) => $page
+        ->has('installmentReserves', 2)
+        ->has('installmentReserves.0.plans', 2)
+        ->where('installmentReserves.0.balance', '1500.00')
+        ->where('installmentReserves.1.balance', '750.00')
+        ->where('allocations.0.balance', '0.00'));
+    app(App\Actions\PostDueInstallments::class)->handle($plan->id);
+    expect($allocation->refresh()->availableBalance())->toBe('-15.00')
+        ->and($allocation->reservedPrincipal())->toBe('2000.00');
+    $this->patch(route('accounts.installment-plans.stop', [$account, $plan]))->assertRedirect();
+    expect($allocation->refresh()->reservedPrincipal())->toBe('1500.00');
 });

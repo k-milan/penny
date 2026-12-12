@@ -20,6 +20,7 @@ export type InstallmentPlan = {
     installment_fee: string;
     monthly_interest: string;
     monthly_charge: string;
+    reserved_principal: string;
     installment_count: number;
     posted_count: number;
     next_due_on: string | null;
@@ -113,8 +114,29 @@ export function AccountInstallmentPlans({
                     >
                         <DialogHeader>
                             <DialogTitle>Add installment plan</DialogTitle>
+                            <p className="text-sm text-muted-foreground">
+                                All scheduled principal is reserved from the
+                                chosen allocation now. Interest and fees reduce
+                                it when posted. For a balance conversion, record
+                                the card credit once against this same
+                                allocation.
+                            </p>
                         </DialogHeader>
                         <form className="space-y-4" onSubmit={submit}>
+                            {Number(form.data.amount) > 0 &&
+                                Number(form.data.installment_count) > 0 && (
+                                    <p className="text-sm font-medium">
+                                        {formatPhpMoney(
+                                            (
+                                                Number(form.data.amount) *
+                                                Number(
+                                                    form.data.installment_count,
+                                                )
+                                            ).toFixed(2),
+                                        )}{' '}
+                                        will be reserved
+                                    </p>
+                                )}
                             <label className="block space-y-1 text-sm">
                                 <span>Description</span>
                                 <Input
@@ -278,6 +300,14 @@ export function AccountInstallmentPlans({
                                     {plan.posted_count} of{' '}
                                     {plan.installment_count} posted
                                 </p>
+                                {Number(plan.reserved_principal) > 0 && (
+                                    <p className="text-sm font-medium">
+                                        {formatPhpMoney(
+                                            plan.reserved_principal,
+                                        )}{' '}
+                                        reserved
+                                    </p>
+                                )}
                                 {(Number(plan.installment_fee) > 0 ||
                                     Number(plan.monthly_interest) > 0) && (
                                     <p className="text-sm text-muted-foreground">
@@ -496,7 +526,13 @@ export function AccountInstallmentPlans({
                 <DialogContent aria-describedby={undefined}>
                     <DialogHeader>
                         <DialogTitle>
-                            Stop future charges for {stopping?.description}?
+                            Stop future charges for {stopping?.description} and
+                            release{' '}
+                            {stopping &&
+                                formatPhpMoney(
+                                    stopping.reserved_principal,
+                                )}{' '}
+                            back to {stopping?.allocation_name}?
                         </DialogTitle>
                     </DialogHeader>
                     <DialogFooter>

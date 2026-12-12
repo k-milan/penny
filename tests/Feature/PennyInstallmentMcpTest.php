@@ -45,7 +45,9 @@ it('creates, reads, edits and deletes an installment plan without altering poste
     PennyServer::actingAs($user)->tool(EditInstallmentPlan::class, ['plan_id' => $plan->id, 'installment_fee' => '25.00'])->assertHasErrors();
     PennyServer::actingAs($user)->tool(EditInstallmentPlan::class, ['plan_id' => $plan->id, 'installment_count' => 1])->assertHasErrors();
 
+    PennyServer::actingAs($user)->tool(App\Mcp\Tools\GetAllocations::class)->assertOk()->assertSee(['installment_reserves', '330.00', '-450.00']);
     PennyServer::actingAs($user)->tool(DeleteInstallmentPlan::class, ['plan_id' => $plan->id])->assertOk();
+    expect($fixture->allocation->refresh()->reservedPrincipal())->toBe('0.00');
     PennyServer::actingAs($user)->tool(GetInstallmentPlans::class, ['plan_id' => $plan->id])->assertOk()->assertDontSee('Appliance');
     expect($account->refresh()->balance)->toBe('-120.00')
         ->and($fixture->allocation->refresh()->balance)->toBe('-120.00')

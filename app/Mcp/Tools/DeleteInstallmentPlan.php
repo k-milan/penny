@@ -13,7 +13,7 @@ use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 
 #[Name('delete_installment_plan')]
-#[Description('Permanently delete one installment plan and cancel all future postings for it. Previously posted ledger transactions and their balances are preserved.')]
+#[Description('Permanently delete one installment plan and cancel all future postings for it. Releases the remaining reserve and preserves posted transactions.')]
 #[IsDestructive]
 final class DeleteInstallmentPlan extends InstallmentTool
 {

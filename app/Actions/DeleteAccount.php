@@ -19,6 +19,10 @@ final readonly class DeleteAccount
 
     public function handle(Account $account): void
     {
+        if ($account->installmentPlans()->whereNotNull('next_due_on')->exists()) {
+            throw new DomainException('Stop active installments before deleting this account.');
+        }
+
         if ($account->transactionAccounts()->exists()) {
             throw new DomainException('An account with linked transaction lines cannot be deleted.');
         }

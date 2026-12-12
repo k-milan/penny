@@ -74,7 +74,7 @@ final readonly class IncomeFromTemplateController
                 'id' => $a->id,
                 'name' => $a->name,
                 'type' => $a->type->value,
-                'balance' => (string) $a->balance,
+                'balance' => $a->availableBalance(),
                 'is_pinned' => (bool) $a->is_pinned,
             ])
             ->values()

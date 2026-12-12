@@ -71,6 +71,7 @@ abstract class InstallmentTool extends PennyTool
             'allocation_name' => $plan->allocation->name,
             'description' => $plan->description,
             'amount' => $plan->amount,
+            'reserved_principal' => $plan->remainingPrincipal(),
             'installment_fee' => $plan->installment_fee,
             'monthly_interest' => $plan->monthly_interest,
             'monthly_charge' => $plan->monthlyCharge(),

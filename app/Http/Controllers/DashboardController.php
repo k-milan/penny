@@ -104,7 +104,7 @@ final readonly class DashboardController
 
         $allocationBalanceTotal = '0.00';
         foreach ($allocations as $allocation) {
-            $allocationBalanceTotal = bcadd($allocationBalanceTotal, bcadd('0.00', (string) $allocation->balance, 2), 2);
+            $allocationBalanceTotal = bcadd($allocationBalanceTotal, bcadd('0.00', $allocation->availableBalance(), 2), 2);
         }
 
         $transactionCount = Transaction::query()

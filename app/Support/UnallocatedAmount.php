@@ -14,15 +14,9 @@ final class UnallocatedAmount
 {
     public static function forUserId(int $userId): string
     {
-        $value = Allocation::query()
+        return Allocation::query()
             ->where('user_id', $userId)
             ->where('is_unallocated', true)
-            ->value('balance');
-
-        if ($value === null) {
-            return '0.00';
-        }
-
-        return bcadd('0.00', (string) $value, 2);
+            ->first()?->availableBalance() ?? '0.00';
     }
 }

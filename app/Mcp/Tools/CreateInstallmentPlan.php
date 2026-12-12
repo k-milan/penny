@@ -14,7 +14,7 @@ use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 
 #[Name('create_installment_plan')]
-#[Description('Register a monthly installment plan for your credit card and allocation. The first due date defaults to today. Creating a plan does not post a transaction.')]
+#[Description('Register a monthly installment plan for your credit card and allocation. The first due date defaults to today. Creating a plan reserves all scheduled principal from the selected allocation without posting a card charge. For conversions record the card credit against that same allocation once.')]
 #[IsDestructive(false)]
 final class CreateInstallmentPlan extends InstallmentTool
 {

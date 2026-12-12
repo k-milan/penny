@@ -34,6 +34,14 @@ final class InstallmentPlan extends Model
     use HasFactory;
 
     /** @return numeric-string */
+    public function remainingPrincipal(): string
+    {
+        $remaining = $this->next_due_on === null ? 0 : max(0, $this->installment_count - $this->posted_count);
+
+        return bcmul($this->amount, (string) $remaining, 2);
+    }
+
+    /** @return numeric-string */
     public function monthlyCharge(): string
     {
         return bcadd($this->amount, $this->monthly_interest, 2);

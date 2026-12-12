@@ -115,7 +115,14 @@ function groupAllocationsByType(rows: AllocationRow[]): {
 export default function AllocationsIndex({
     allocations,
     defaultUnallocated,
+    installmentReserves,
 }: {
+    installmentReserves: {
+        account_id: number;
+        name: string;
+        balance: string;
+        plans: { id: number; description: string; principal: string }[];
+    }[];
     allocations: AllocationRow[];
     defaultUnallocated: DefaultUnallocated | null;
 }) {
@@ -167,6 +174,41 @@ export default function AllocationsIndex({
                             </div>
                         )}
 
+                    {installmentReserves.length > 0 && (
+                        <section className="rounded-lg border p-4 text-sm">
+                            <h2 className="font-semibold">
+                                Installment reserves
+                            </h2>
+                            <p className="mb-2 text-muted-foreground">
+                                Unposted principal is already excluded from
+                                available balances.
+                            </p>
+                            {installmentReserves.map((card) => (
+                                <details
+                                    key={card.account_id}
+                                    className="border-t py-2"
+                                >
+                                    <summary className="cursor-pointer font-medium">
+                                        <span className="float-right tabular-nums">
+                                            {formatPhpMoney(card.balance)}
+                                        </span>
+                                        {card.name}
+                                    </summary>
+                                    {card.plans.map((plan) => (
+                                        <div
+                                            key={plan.id}
+                                            className="flex justify-between gap-3 pt-2 pl-4 text-muted-foreground"
+                                        >
+                                            <span>{plan.description}</span>
+                                            <span className="tabular-nums">
+                                                {formatPhpMoney(plan.principal)}
+                                            </span>
+                                        </div>
+                                    ))}
+                                </details>
+                            ))}
+                        </section>
+                    )}
                     {allocations.length === 0 ? (
                         <p className="py-8 text-center text-sm text-muted-foreground">
                             No allocations yet. Create one to get started.

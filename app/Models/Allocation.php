@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, InstallmentPlan> $activeInstallments
  * @property-read int $id
  * @property-read int $user_id
  * @property-read string $name
@@ -31,6 +32,32 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 final class Allocation extends Model
 {
     use ForCurrentUser;
+
+    protected $with = ['activeInstallments'];
+
+    protected $hidden = ['activeInstallments'];
+
+    /** @return HasMany<InstallmentPlan, $this> */
+    public function activeInstallments(): HasMany
+    {
+        return $this->hasMany(InstallmentPlan::class)->whereNotNull('next_due_on')
+            ->select(['id', 'allocation_id', 'amount', 'posted_count', 'installment_count', 'next_due_on']);
+    }
+
+    public function reservedPrincipal(): string
+    {
+        $total = '0.00';
+        foreach ($this->activeInstallments as $plan) {
+            $total = bcadd($total, $plan->remainingPrincipal(), 2);
+        }
+
+        return $total;
+    }
+
+    public function availableBalance(): string
+    {
+        return bcsub($this->balance, $this->reservedPrincipal(), 2);
+    }
 
     /**
      * @return array<string, string>

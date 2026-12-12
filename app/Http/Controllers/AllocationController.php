@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Actions\AdvanceBillDueDatesForUser;
 use App\Actions\CreateAllocation;
 use App\Actions\DeleteAllocation;
+use App\Actions\GetInstallmentReserves;
 use App\Actions\UpdateAllocation;
 use App\Enums\AllocationType;
 use App\Http\Requests\StoreAllocationRequest;
@@ -27,7 +28,7 @@ use Inertia\Response;
 
 final readonly class AllocationController
 {
-    public function index(Request $request, AdvanceBillDueDatesForUser $advanceBillDueDates): Response
+    public function index(Request $request, AdvanceBillDueDatesForUser $advanceBillDueDates, GetInstallmentReserves $reserves): Response
     {
         $user = $request->user();
         assert($user instanceof User);
@@ -47,6 +48,7 @@ final readonly class AllocationController
             ->get();
 
         return Inertia::render('allocations/index', [
+            'installmentReserves' => $reserves->handle($user),
             'allocations' => AllocationResource::collection($allocations)->resolve(),
             'defaultUnallocated' => $defaultUnallocated
                 ? (new AllocationResource($defaultUnallocated))->resolve()
@@ -79,7 +81,7 @@ final readonly class AllocationController
                 'id' => $allocation->id,
                 'name' => $allocation->name,
                 'type' => $allocation->type->value,
-                'balance' => (string) $allocation->balance,
+                'balance' => $allocation->availableBalance(),
                 'is_unallocated' => $allocation->is_unallocated,
             ],
             'accounts' => AccountResource::collection($accounts)->resolve(),
@@ -152,7 +154,7 @@ final readonly class AllocationController
                 'type' => $allocation->type->value,
                 'due_date' => $allocation->due_date?->format('Y-m-d') ?? '',
                 'goal_amount' => $allocation->goal_amount === null ? '' : (string) $allocation->goal_amount,
-                'balance' => (string) $allocation->balance,
+                'balance' => $allocation->availableBalance(),
                 'is_unallocated' => $allocation->is_unallocated,
             ],
             'types' => $allocation->is_unallocated ? [] : self::allocationTypeOptions(),
