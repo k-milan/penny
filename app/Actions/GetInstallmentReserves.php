@@ -31,7 +31,7 @@ final readonly class GetInstallmentReserves
         foreach ($reserves as $reserve) {
             $id = $reserve->reserve_card_id;
             $cards[$id] ??= ['account_id' => $id, 'name' => $reserve->reserveCard->name, 'balance' => '0.00', 'plans' => []];
-            $cards[$id]['history'] = $reserve->transactionAllocations->sortByDesc('id')->map(fn ($line) => [
+            $cards[$id]['history'] = $reserve->transactionAllocations->sortByDesc(fn ($line) => [$line->transaction->date->toDateString(), $line->transaction_id])->map(fn ($line) => [
                 'id' => $line->transaction_id, 'description' => $line->transaction->description,
                 'date' => $line->transaction->date->toDateString(), 'amount' => $line->amount,
             ])->values()->all();

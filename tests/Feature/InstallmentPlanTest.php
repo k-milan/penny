@@ -225,3 +225,35 @@ it('preserves a financed repayment including interest and tracks the unmatched r
         ->and($reserves[0]['plans'][0]['difference'])->toBe('-1.00')
         ->and($plan->refresh()->chargeFor(3))->toBe('105.00');
 });
+
+it('reclassifies a settled conversion once without changing current balances or scheduling charges', function (): void {
+    $fixture = InstallmentPlan::factory()->create(['next_due_on' => null]);
+    $account = $fixture->account;
+    $allocation = $fixture->allocation;
+    $ids = [];
+    $fields = [];
+    foreach (['100.00', '-34.34', '-34.34', '-34.33'] as $index => $amount) {
+        $tx = app(App\Actions\CreateTransaction::class)->handle($account->user, [
+            'date' => today()->subMonths(max(0, 3 - $index)), 'description' => 'Settled',
+            'accounts' => [['account_id' => $account->id, 'amount' => $amount]],
+            'allocations' => [['allocation_id' => $allocation->id, 'amount' => $amount]],
+        ]);
+        $ids[] = $tx->id;
+        array_push($fields, $tx->id, $tx->date->toDateString(), $tx->created_at->format('Y-m-d\TH:i:s'), $tx->description, $account->id, $amount, $allocation->id);
+    }
+    $action = app(App\Actions\ReconcileCompletedConversion::class);
+    $credit = array_shift($ids);
+    $action->handle($credit, $ids, 'invalid');
+    expect($allocation->transactionAllocations()->count())->toBe(4);
+    for ($i = 0; $i < 2; $i++) {
+        $action->handle($credit, $ids, hash('sha256', implode('|', $fields)));
+    }
+    $plan = InstallmentPlan::query()->where('conversion_credit_id', $credit)->sole();
+    expect($allocation->refresh()->balance)->toBe('-3.01')
+        ->and($account->refresh()->balance)->toBe('-3.01')
+        ->and($allocation->transactionAllocations()->orderBy('id')->get()->pluck('amount')->all())->toBe(['-1.01', '-1.01', '-0.99'])
+        ->and($plan->payments()->count())->toBe(3)
+        ->and($plan->next_due_on)->toBeNull()
+        ->and($plan->remainingPrincipal())->toBe('0.00')
+        ->and(App\Models\Allocation::withoutGlobalScope('spendable')->where('reserve_card_id', $account->id)->sole()->balance)->toBe('0.00');
+});
