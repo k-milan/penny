@@ -69,7 +69,7 @@ final class StoreTransactionRequest extends FormRequest
             'allocations.*.allocation_id' => [
                 'required',
                 'integer',
-                Rule::exists('allocations', 'id')->where('user_id', auth()->id() ?? 0),
+                Rule::exists('allocations', 'id')->whereNull('reserve_card_id')->where('user_id', auth()->id() ?? 0),
             ],
             'allocations.*.amount' => ['required', 'numeric'],
         ];

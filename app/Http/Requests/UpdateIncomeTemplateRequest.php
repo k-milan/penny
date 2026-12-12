@@ -78,7 +78,7 @@ final class UpdateIncomeTemplateRequest extends FormRequest
             'allocations.*.allocation_id' => [
                 'required',
                 'integer',
-                Rule::exists('allocations', 'id')->where('user_id', $userId),
+                Rule::exists('allocations', 'id')->whereNull('reserve_card_id')->where('user_id', $userId),
             ],
             'allocations.*.amount' => ['required', 'numeric', 'min:0'],
         ];

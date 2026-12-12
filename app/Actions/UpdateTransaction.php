@@ -39,6 +39,10 @@ final readonly class UpdateTransaction
                 ->with(['transactionAccounts', 'transactionAllocations'])
                 ->firstOrFail();
 
+            if ($transaction->transactionAllocations()->whereHas('allocation', fn ($query) => $query->withoutGlobalScope('spendable')->whereNotNull('reserve_card_id'))->exists()) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['transaction' => 'This transaction belongs to an installment reserve.']);
+            }
+
             foreach ($transaction->transactionAccounts as $line) {
                 $lineAmount = (string) $line->amount;
                 assert(is_numeric($lineAmount));
@@ -53,6 +57,10 @@ final readonly class UpdateTransaction
             }
 
             $oldAccountLines = [];
+            if ($transaction->transactionAllocations()->whereHas('allocation', fn ($query) => $query->withoutGlobalScope('spendable')->whereNotNull('reserve_card_id'))->exists()) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['transaction' => 'This transaction belongs to an installment reserve.']);
+            }
+
             foreach ($transaction->transactionAccounts as $line) {
                 $oldAccountLines[] = ['amount' => (string) $line->amount];
             }

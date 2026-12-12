@@ -28,13 +28,13 @@ final class StoreSimplePurchaseRequest extends FormRequest
             'allocation_id' => [
                 'nullable',
                 'integer',
-                Rule::exists('allocations', 'id')->where('user_id', $userId),
+                Rule::exists('allocations', 'id')->whereNull('reserve_card_id')->where('user_id', $userId),
             ],
             'allocations' => ['nullable', 'array'],
             'allocations.*.allocation_id' => [
                 'required',
                 'integer',
-                Rule::exists('allocations', 'id')->where('user_id', $userId),
+                Rule::exists('allocations', 'id')->whereNull('reserve_card_id')->where('user_id', $userId),
             ],
             'allocations.*.amount' => ['required', 'numeric', 'gt:0'],
             'total' => ['required', 'numeric', 'gt:0'],

@@ -121,7 +121,18 @@ export default function AllocationsIndex({
         account_id: number;
         name: string;
         balance: string;
-        plans: { id: number; description: string; principal: string }[];
+        plans: {
+            id: number;
+            description: string;
+            principal: string;
+            difference: string;
+        }[];
+        history?: {
+            id: number;
+            date: string;
+            description: string;
+            amount: string;
+        }[];
     }[];
     allocations: AllocationRow[];
     defaultUnallocated: DefaultUnallocated | null;
@@ -199,9 +210,34 @@ export default function AllocationsIndex({
                                             key={plan.id}
                                             className="flex justify-between gap-3 pt-2 pl-4 text-muted-foreground"
                                         >
-                                            <span>{plan.description}</span>
+                                            <span>
+                                                {plan.description}
+                                                {Number(plan.difference) !==
+                                                    0 && (
+                                                    <small className="block">
+                                                        Pending reconciliation ·{' '}
+                                                        {formatPhpMoney(
+                                                            plan.difference,
+                                                        )}
+                                                    </small>
+                                                )}
+                                            </span>
                                             <span className="tabular-nums">
                                                 {formatPhpMoney(plan.principal)}
+                                            </span>
+                                        </div>
+                                    ))}
+                                    {card.history?.map((entry) => (
+                                        <div
+                                            key={entry.id}
+                                            className="mt-2 flex justify-between gap-3 border-t py-2 text-sm"
+                                        >
+                                            <span>
+                                                {entry.date} ·{' '}
+                                                {entry.description}
+                                            </span>
+                                            <span className="tabular-nums">
+                                                {formatPhpMoney(entry.amount)}
                                             </span>
                                         </div>
                                     ))}

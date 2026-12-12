@@ -16,8 +16,9 @@ final class StoreInstallmentPlanRequest extends FormRequest
     public static function rulesFor(?int $userId): array
     {
         return [
+            'conversion_credit_id' => ['nullable', 'integer', 'min:1'],
             'description' => ['required', 'string', 'max:255'],
-            'allocation_id' => ['required', 'integer', Rule::exists('allocations', 'id')->where('user_id', $userId)],
+            'allocation_id' => ['required', 'integer', Rule::exists('allocations', 'id')->whereNull('reserve_card_id')->where('user_id', $userId)],
             'amount' => ['required', 'regex:/^\d{1,13}(?:\.\d{1,2})?$/', 'numeric', 'gt:0'],
             'installment_fee' => ['nullable', 'regex:/^\d{1,13}(?:\.\d{1,2})?$/'],
             'monthly_interest' => ['nullable', 'regex:/^\d{1,13}(?:\.\d{1,2})?$/'],

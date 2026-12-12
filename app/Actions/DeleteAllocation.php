@@ -15,7 +15,7 @@ final readonly class DeleteAllocation
             throw new DomainException('The default Unallocated allocation cannot be deleted.');
         }
 
-        if ($allocation->activeInstallments()->exists()) {
+        if (\App\Models\InstallmentPlan::query()->where('allocation_id', $allocation->id)->whereNotNull('next_due_on')->exists()) {
             throw new DomainException('Stop active installments before deleting this allocation.');
         }
 

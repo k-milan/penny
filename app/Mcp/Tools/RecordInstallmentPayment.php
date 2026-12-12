@@ -37,7 +37,7 @@ final class RecordInstallmentPayment extends InstallmentTool
                 return [$plan, $recorded->transaction];
             }
 
-            if ($plan->next_due_on === null || $plan->posted_count !== 0 || $plan->installment_count >= 120
+            if ($plan->conversion_credit_id !== null || $plan->next_due_on === null || $plan->posted_count !== 0 || $plan->installment_count >= 120
                 || $date->greaterThanOrEqualTo($plan->next_due_on)
                 || $plan->account->type !== AccountType::CreditCard) {
                 throw ValidationException::withMessages(['plan_id' => 'Only a missing first payment before an active plan’s next date can be backfilled.']);

@@ -33,6 +33,10 @@ final class EditInstallmentPlan extends InstallmentTool
                 throw ValidationException::withMessages(['plan_id' => 'This installment plan is no longer active.']);
             }
 
+            if ($plan->conversion_credit_id !== null && array_diff(array_keys($changes), ['next_due_on', 'description']) !== []) {
+                throw ValidationException::withMessages(['plan_id' => 'Only the description and schedule dates of linked conversions can be edited.']);
+            }
+
             $validated = $this->validatePlan($user, [
                 'description' => $plan->description,
                 'allocation_id' => $plan->allocation_id,

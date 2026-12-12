@@ -21,6 +21,8 @@ export type InstallmentPlan = {
     monthly_interest: string;
     monthly_charge: string;
     reserved_principal: string;
+    conversion_credit_id: number | null;
+    interest_in_credit: boolean;
     installment_count: number;
     posted_count: number;
     next_due_on: string | null;
@@ -54,6 +56,7 @@ export function AccountInstallmentPlans({
         description: '',
         amount: '',
         allocation_id: '',
+        conversion_credit_id: '',
         installment_count: '',
         first_due_on: today,
         installment_fee: '',
@@ -119,7 +122,7 @@ export function AccountInstallmentPlans({
                                 chosen allocation now. Interest and fees reduce
                                 it when posted. For a balance conversion, record
                                 the card credit once against this same
-                                allocation.
+                                allocation and link it below.
                             </p>
                         </DialogHeader>
                         <form className="space-y-4" onSubmit={submit}>
@@ -137,6 +140,22 @@ export function AccountInstallmentPlans({
                                         will be reserved
                                     </p>
                                 )}
+                            <label className="block space-y-1 text-sm">
+                                <span>
+                                    Conversion credit transaction ID (optional)
+                                </span>
+                                <Input
+                                    type="number"
+                                    min="1"
+                                    value={form.data.conversion_credit_id}
+                                    onChange={(event) =>
+                                        form.setData(
+                                            'conversion_credit_id',
+                                            event.target.value,
+                                        )
+                                    }
+                                />
+                            </label>
                             <label className="block space-y-1 text-sm">
                                 <span>Description</span>
                                 <Input
@@ -296,8 +315,14 @@ export function AccountInstallmentPlans({
                                 </p>
                                 <p className="text-sm text-muted-foreground">
                                     {formatPhpMoney(plan.monthly_charge)}{' '}
-                                    monthly · {plan.allocation_name} ·{' '}
-                                    {plan.posted_count} of{' '}
+                                    monthly ·{' '}
+                                    {plan.interest_in_credit
+                                        ? 'Fully reserved'
+                                        : plan.conversion_credit_id
+                                          ? 'Interest and fees from ' +
+                                            plan.allocation_name
+                                          : plan.allocation_name}{' '}
+                                    · {plan.posted_count} of{' '}
                                     {plan.installment_count} posted
                                 </p>
                                 {Number(plan.reserved_principal) > 0 && (
@@ -363,13 +388,15 @@ export function AccountInstallmentPlans({
                                     >
                                         Change date
                                     </Button>
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        onClick={() => setStopping(plan)}
-                                    >
-                                        Stop plan
-                                    </Button>
+                                    {!plan.conversion_credit_id && (
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            onClick={() => setStopping(plan)}
+                                        >
+                                            Stop plan
+                                        </Button>
+                                    )}
                                 </div>
                             )}
                             {(plan.payments.length > 0 ||

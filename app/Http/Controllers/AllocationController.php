@@ -197,7 +197,7 @@ final readonly class AllocationController
     {
         $types = array_values(array_filter(
             AllocationType::cases(),
-            static fn (AllocationType $t): bool => $t !== AllocationType::Unallocated
+            static fn (AllocationType $t): bool => ! in_array($t, [AllocationType::Unallocated, AllocationType::InstallmentReserve], true)
         ));
 
         return array_map(

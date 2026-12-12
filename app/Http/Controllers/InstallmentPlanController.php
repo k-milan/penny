@@ -17,12 +17,21 @@ final class InstallmentPlanController
     public function store(StoreInstallmentPlanRequest $request, Account $account): RedirectResponse
     {
         $data = $request->validated();
-        $account->installmentPlans()->create([
-            ...$data,
-            'installment_fee' => $data['installment_fee'] ?? '0.00',
-            'monthly_interest' => $data['monthly_interest'] ?? '0.00',
-            'next_due_on' => $data['first_due_on'],
-        ]);
+        $plan = DB::transaction(function () use ($account, $data) {
+            $creditId = $data['conversion_credit_id'] ?? null;
+            unset($data['conversion_credit_id']);
+            $plan = $account->installmentPlans()->create([
+                ...$data,
+                'installment_fee' => $data['installment_fee'] ?? '0.00',
+                'monthly_interest' => $data['monthly_interest'] ?? '0.00',
+                'next_due_on' => $data['first_due_on'],
+            ]);
+            if ($creditId !== null) {
+                app(\App\Actions\LinkConversionCredit::class)->handle($plan, (int) $creditId);
+            }
+
+            return $plan->refresh();
+        });
 
         return to_route('accounts.show', $account)->with('success', 'Installment plan added.');
     }
@@ -59,6 +68,9 @@ final class InstallmentPlanController
     public function stop(Account $account, int $installmentPlan): RedirectResponse
     {
         $plan = $account->installmentPlans()->findOrFail($installmentPlan);
+        if ($plan->conversion_credit_id !== null) {
+            throw ValidationException::withMessages(['plan_id' => 'Reconcile the linked credit before stopping this plan.']);
+        }
         $plan->update(['next_due_on' => null]);
 
         return to_route('accounts.show', $account)->with('success', 'Future installments stopped.');

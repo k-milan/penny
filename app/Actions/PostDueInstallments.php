@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 final readonly class PostDueInstallments
 {
-    public function __construct(private CreateTransaction $createTransaction) {}
+    public function __construct(private CreateTransaction $createTransaction, private MoveInstallmentPrincipal $move) {}
 
     public function handle(?int $planId = null): int
     {
@@ -51,7 +51,7 @@ final readonly class PostDueInstallments
                     $amount = bcsub('0.00', $charge, 2);
                     $note = "Scheduled installment {$number} of {$plan->installment_count}.";
                     if ($fee !== '0.00' || $plan->monthly_interest !== '0.00') {
-                        $note .= " Principal: {$plan->amount}. Interest: {$plan->monthly_interest}. Installment fee: {$fee}.";
+                        $note .= " Principal: {$plan->principalFor($number)}. Interest: {$plan->monthly_interest}. Installment fee: {$fee}.";
                     }
 
                     $transaction = $this->createTransaction->handle($user, [
@@ -61,6 +61,9 @@ final readonly class PostDueInstallments
                         'accounts' => [['account_id' => $plan->account_id, 'amount' => $amount]],
                         'allocations' => [['allocation_id' => $plan->allocation_id, 'amount' => $amount]],
                     ]);
+                    if ($plan->conversion_credit_id !== null) {
+                        $this->move->handle($plan, $transaction, $number);
+                    }
                     $plan->payments()->create([
                         'transaction_id' => $transaction->id,
                         'number' => $number,

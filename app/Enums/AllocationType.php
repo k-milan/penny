@@ -6,6 +6,7 @@ namespace App\Enums;
 
 enum AllocationType: string
 {
+    case InstallmentReserve = 'installment_reserve';
     case Normal = 'normal';
     case Bill = 'bill';
     case Savings = 'savings';

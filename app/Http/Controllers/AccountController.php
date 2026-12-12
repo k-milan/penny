@@ -97,6 +97,8 @@ final readonly class AccountController
                         'allocation_name' => $plan->allocation->name,
                         'amount' => $plan->amount,
                         'reserved_principal' => $plan->remainingPrincipal(),
+                        'conversion_credit_id' => $plan->conversion_credit_id,
+                        'interest_in_credit' => (bool) $plan->interest_in_credit,
                         'installment_fee' => $plan->installment_fee,
                         'monthly_interest' => $plan->monthly_interest,
                         'monthly_charge' => $plan->monthlyCharge(),

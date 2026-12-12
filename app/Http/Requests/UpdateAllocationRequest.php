@@ -47,7 +47,7 @@ final class UpdateAllocationRequest extends FormRequest
     {
         return [
             'name' => ['sometimes', 'string', 'max:255'],
-            'type' => ['sometimes', new Enum(AllocationType::class)],
+            'type' => ['sometimes', (new Enum(AllocationType::class))->except([AllocationType::InstallmentReserve])],
             'due_date' => ['nullable', 'date'],
             'goal_amount' => ['nullable', 'numeric'],
             'is_pinned' => ['sometimes', 'boolean'],

@@ -40,7 +40,7 @@ final class TransactionAllocation extends Model
      */
     public function allocation(): BelongsTo
     {
-        return $this->belongsTo(Allocation::class);
+        return $this->belongsTo(Allocation::class)->withoutGlobalScope('spendable');
     }
 
     /**

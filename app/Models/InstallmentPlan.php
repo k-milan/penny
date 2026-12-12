@@ -12,6 +12,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * @property-read int $id
+ * @property-read bool $interest_in_credit
+ * @property-read int|null $conversion_credit_id
+ * @property-read numeric-string $principal_rounding
  * @property-read int $account_id
  * @property-read int $allocation_id
  * @property-read string $description
@@ -38,7 +41,13 @@ final class InstallmentPlan extends Model
     {
         $remaining = $this->next_due_on === null ? 0 : max(0, $this->installment_count - $this->posted_count);
 
-        return bcmul($this->amount, (string) $remaining, 2);
+        return $remaining === 0 ? '0.00' : bcadd(bcmul($this->interest_in_credit ? $this->monthlyCharge() : $this->amount, (string) $remaining, 2), $this->principal_rounding ?? '0.00', 2);
+    }
+
+    /** @return numeric-string */
+    public function principalFor(int $number): string
+    {
+        return bcadd($this->amount, ! $this->interest_in_credit && $number === $this->installment_count ? ($this->principal_rounding ?? '0.00') : '0.00', 2);
     }
 
     /** @return numeric-string */
@@ -62,7 +71,7 @@ final class InstallmentPlan extends Model
     /** @return numeric-string */
     public function chargeFor(int $number): string
     {
-        return bcadd($this->monthlyCharge(), $number === 1 ? $this->installment_fee : '0.00', 2);
+        return bcadd(bcadd($this->principalFor($number), $this->monthly_interest, 2), $number === 1 ? $this->installment_fee : '0.00', 2);
     }
 
     public function dateAfter(CarbonImmutable $date): CarbonImmutable
@@ -109,6 +118,8 @@ final class InstallmentPlan extends Model
     protected function casts(): array
     {
         return [
+            'interest_in_credit' => 'boolean',
+            'principal_rounding' => 'decimal:2',
             'amount' => 'decimal:2',
             'installment_fee' => 'decimal:2',
             'monthly_interest' => 'decimal:2',

@@ -181,3 +181,47 @@ it('keeps principal separate by card and only spends fees and interest as charge
     $this->patch(route('accounts.installment-plans.stop', [$account, $plan]))->assertRedirect();
     expect($allocation->refresh()->reservedPrincipal())->toBe('1500.00');
 });
+
+it('moves conversion credit and principal to a locked card reserve with exact final rounding', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-01-01'));
+    $plan = InstallmentPlan::factory()->create(['amount' => '100.00', 'monthly_interest' => '5.00', 'first_due_on' => today(), 'next_due_on' => today()]);
+    $card = $plan->account;
+    $allocation = $plan->allocation;
+    $credit = app(App\Actions\CreateTransaction::class)->handle($card->user, [
+        'date' => today(), 'description' => 'Conversion credit',
+        'accounts' => [['account_id' => $card->id, 'amount' => '299.99']],
+        'allocations' => [['allocation_id' => $allocation->id, 'amount' => '299.99']],
+    ]);
+    app(App\Actions\PostDueInstallments::class)->handle($plan->id);
+    app(App\Actions\LinkConversionCredit::class)->handle($plan, $credit->id);
+    $reserve = App\Models\Allocation::withoutGlobalScope('spendable')->where('reserve_card_id', $card->id)->sole();
+    expect($allocation->refresh()->availableBalance())->toBe('-5.00')
+        ->and($reserve->balance)->toBe('199.99')
+        ->and($card->refresh()->balance)->toBe('194.99')
+        ->and($card->user->allocations()->find($reserve->id))->toBeNull()
+        ->and($reserve->transactionAllocations()->count())->toBe(2);
+    expect(fn () => app(App\Actions\DeleteTransaction::class)->handle($credit))->toThrow(Illuminate\Validation\ValidationException::class);
+    $this->travelTo(CarbonImmutable::parse('2026-03-01'));
+    app(App\Actions\PostDueInstallments::class)->handle($plan->id);
+    expect($allocation->refresh()->balance)->toBe('-15.00')
+        ->and($reserve->refresh()->balance)->toBe('0.00')
+        ->and($card->refresh()->balance)->toBe('-15.00');
+});
+
+it('preserves a financed repayment including interest and tracks the unmatched remainder', function (): void {
+    $plan = InstallmentPlan::factory()->create(['amount' => '100.00', 'monthly_interest' => '5.00', 'first_due_on' => today(), 'next_due_on' => today()]);
+    $card = $plan->account;
+    $allocation = $plan->allocation;
+    $credit = app(App\Actions\CreateTransaction::class)->handle($card->user, [
+        'date' => today(), 'description' => 'Financed credit',
+        'accounts' => [['account_id' => $card->id, 'amount' => '314.00']],
+        'allocations' => [['allocation_id' => $allocation->id, 'amount' => '314.00']],
+    ]);
+    app(App\Actions\LinkConversionCredit::class)->handle($plan, $credit->id, '-1.00');
+    app(App\Actions\PostDueInstallments::class)->handle($plan->id);
+    $reserves = app(App\Actions\GetInstallmentReserves::class)->handle($card->user);
+    expect($allocation->refresh()->availableBalance())->toBe('0.00')
+        ->and($reserves[0]['ledger_balance'])->toBe('209.00')
+        ->and($reserves[0]['plans'][0]['difference'])->toBe('-1.00')
+        ->and($plan->refresh()->chargeFor(3))->toBe('105.00');
+});

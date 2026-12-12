@@ -24,7 +24,7 @@ final readonly class RecalculateUnallocated
                 ->firstOrFail();
 
             $accountTotal = (string) ($user->accounts()->sum('balance') ?? '0');
-            $allocationTotal = (string) (Allocation::query()
+            $allocationTotal = (string) (Allocation::query()->withoutGlobalScope('spendable')
                 ->where('user_id', $user->id)
                 ->where('is_unallocated', false)
                 ->sum('balance') ?? '0');

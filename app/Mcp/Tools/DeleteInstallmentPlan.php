@@ -23,7 +23,11 @@ final class DeleteInstallmentPlan extends InstallmentTool
         $id = $this->planId($request);
 
         DB::transaction(function () use ($user, $id): void {
-            $this->requirePlan($this->plans($user)->lockForUpdate(), $id)->delete();
+            $plan = $this->requirePlan($this->plans($user)->lockForUpdate(), $id);
+            if ($plan->conversion_credit_id !== null) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['plan_id' => 'Reconcile the linked credit before deleting this plan.']);
+            }
+            $plan->delete();
         }, attempts: 3);
 
         return $this->jsonResponse(['deleted_installment_plan_id' => $id]);

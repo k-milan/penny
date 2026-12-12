@@ -14,6 +14,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * @property-read \Illuminate\Database\Eloquent\Collection<int, InstallmentPlan> $activeInstallments
  * @property-read int $id
+ * @property-read int|null $reserve_card_id
+ * @property-read Account|null $reserveCard
  * @property-read int $user_id
  * @property-read string $name
  * @property-read AllocationType $type
@@ -37,11 +39,17 @@ final class Allocation extends Model
 
     protected $hidden = ['activeInstallments'];
 
+    /** @return BelongsTo<Account, $this> */
+    public function reserveCard(): BelongsTo
+    {
+        return $this->belongsTo(Account::class, 'reserve_card_id');
+    }
+
     /** @return HasMany<InstallmentPlan, $this> */
     public function activeInstallments(): HasMany
     {
-        return $this->hasMany(InstallmentPlan::class)->whereNotNull('next_due_on')
-            ->select(['id', 'allocation_id', 'amount', 'posted_count', 'installment_count', 'next_due_on']);
+        return $this->hasMany(InstallmentPlan::class)->whereNotNull('next_due_on')->whereNull('conversion_credit_id')
+            ->select(['id', 'allocation_id', 'amount', 'posted_count', 'installment_count', 'next_due_on', 'interest_in_credit', 'principal_rounding', 'monthly_interest']);
     }
 
     public function reservedPrincipal(): string
@@ -102,5 +110,12 @@ final class Allocation extends Model
     public function billPeriods(): HasMany
     {
         return $this->hasMany(BillPeriod::class);
+    }
+
+    protected static function booted(): void
+    {
+        self::addGlobalScope('spendable', function (\Illuminate\Database\Eloquent\Builder $query): void {
+            $query->whereNull('allocations.reserve_card_id');
+        });
     }
 }
