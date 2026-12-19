@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Actions\AuthenticateClerkMcp;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -29,7 +30,7 @@ final class AppServiceProvider extends ServiceProvider
             return User::query()
                 ->where('mcp_token_hash', hash('sha256', $token))
                 ->where('mcp_token_expires_at', '>', now())
-                ->first();
+                ->first() ?? app(AuthenticateClerkMcp::class)->handle($token);
         });
 
         $this->bootModelsDefaults();
